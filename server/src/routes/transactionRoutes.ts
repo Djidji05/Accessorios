@@ -41,35 +41,82 @@ router.get('/', authMiddleware, async (req, res) => {
       where.OR = searchConditions;
     }
 
-    // Pagination haute performance : supporte limit et page
-    const take = limit ? Math.min(Math.max(1, parseInt(String(limit), 10)), 1000) : 250;
-    const pageNum = page ? Math.max(1, parseInt(String(page), 10)) : 1;
-    const skip = (pageNum - 1) * take;
+    // Pagination optionnelle : par défaut retourne toutes les transactions sans troncature à 250
+    const hasExplicitPagination = Boolean(limit && String(limit).toLowerCase() !== 'all') || Boolean(page);
+    const take = hasExplicitPagination ? Math.min(Math.max(1, parseInt(String(limit || '250'), 10) || 250), 10000) : undefined;
+    const pageNum = hasExplicitPagination ? Math.max(1, parseInt(String(page || '1'), 10) || 1) : 1;
+    const skip = hasExplicitPagination && take ? (pageNum - 1) * take : undefined;
 
-    const [totalCount, transactions] = await Promise.all([
+    // Requêtes légères en parallèle : évite de transférer les blobs base64 (@db.LongText) depuis MySQL sur la liste
+    const [totalCount, transactions, dataProofRows, externalProofRows] = await Promise.all([
       prisma.transaction.count({ where }),
       prisma.transaction.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        skip,
-        take,
+        ...(hasExplicitPagination ? { skip, take } : {}),
+        select: {
+          id: true,
+          referenceNumber: true,
+          senderName: true,
+          senderPhone: true,
+          receiverName: true,
+          receiverPhone: true,
+          operator: true,
+          serviceType: true,
+          channel: true,
+          amountDOP: true,
+          amountHTG: true,
+          amountUSD: true,
+          exchangeRate: true,
+          feeDOP: true,
+          commissionDOP: true,
+          createdByNode: true,
+          createdByName: true,
+          createdByRole: true,
+          isAdminNominalTrace: true,
+          assignedToNode: true,
+          assignedToRole: true,
+          assignedToName: true,
+          proofNotes: true,
+          status: true,
+          createdAt: true,
+          completedAt: true,
+          cancelledAt: true,
+          cancellationReason: true,
+        },
+      }),
+      prisma.transaction.findMany({
+        where: { AND: [where, { proofUrl: { startsWith: 'data:' } }] },
+        select: { id: true },
+      }),
+      prisma.transaction.findMany({
+        where: {
+          AND: [
+            where,
+            { proofUrl: { not: null } },
+            { proofUrl: { not: '' } },
+            { NOT: { proofUrl: { startsWith: 'data:' } } },
+          ],
+        },
+        select: { id: true, proofUrl: true },
       }),
     ]);
+
+    const dataProofIds = new Set(dataProofRows.map((r) => r.id));
+    const externalProofMap = new Map(externalProofRows.map((r) => [r.id, r.proofUrl]));
 
     // Normalisation optimisée des preuves photo : on sert via l'endpoint dédié /api/transactions/:id/proof
     // pour éviter d'alourdir les payloads JSON et préserver les quotas navigateurs
     const lightweightTxs = transactions.map((t) => ({
       ...t,
-      proofUrl: t.proofUrl
-        ? t.proofUrl.startsWith('data:')
-          ? `/api/transactions/${t.id}/proof`
-          : t.proofUrl
-        : null,
+      proofUrl: dataProofIds.has(t.id)
+        ? `/api/transactions/${t.id}/proof`
+        : (externalProofMap.get(t.id) ?? null),
     }));
 
     // En-têtes de pagination standard pour les applications et intégrations
     res.setHeader('X-Total-Count', String(totalCount));
-    res.setHeader('X-Total-Pages', String(Math.ceil(totalCount / take)));
+    res.setHeader('X-Total-Pages', String(hasExplicitPagination && take ? Math.ceil(totalCount / take) : 1));
     res.setHeader('X-Current-Page', String(pageNum));
 
     return res.json(lightweightTxs);

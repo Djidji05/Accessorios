@@ -24,9 +24,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  // Timeout de 12 secondes avec AbortController pour éviter les connexions bloquées HTTP/2
+  // Timeout de 25 secondes avec AbortController pour éviter les connexions bloquées HTTP/2
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const timeoutId = setTimeout(() => controller.abort(), 25000);
 
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -50,7 +50,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   } catch (err: any) {
     clearTimeout(timeoutId);
     if (err?.name === 'AbortError') {
-      throw new Error('Délai d\'attente dépassé (timeout 12s)');
+      throw new Error('Délai d\'attente dépassé (timeout 25s)');
     }
     throw err;
   }

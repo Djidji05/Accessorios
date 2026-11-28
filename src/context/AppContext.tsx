@@ -130,6 +130,7 @@ interface AppContextType {
   
   // Distributed System Node Stats
   nodeConnectionStatus: 'connected' | 'syncing' | 'offline';
+  isInitialLoading: boolean;
   unreadTasksCount: number;
   addUser: (userData: Omit<User, 'id'> & { password?: string }) => Promise<{ success: boolean; message: string }>;
   updateUser: (userId: string, data: Partial<User> & { password?: string }) => Promise<{ success: boolean; message: string; user?: User }>;
@@ -575,41 +576,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     api.rates.updateRates({ serviceKey, feeRate: rate, actorName: currentUser?.name }).catch(() => null);
   };
   
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    try {
-      const saved = localStorage.getItem('dalexis_transactions');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (err) {
-      console.error('Erreur lecture dalexis_transactions:', err);
-      try {
-        localStorage.removeItem('dalexis_transactions');
-      } catch {}
-    }
-    return INITIAL_TRANSACTIONS;
-  });
+  const [hasLoadedTransactions, setHasLoadedTransactions] = useState<boolean>(false);
+  const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_TRANSACTIONS);
 
+  // Purge définitive de l'ancien cache local de 80 transactions (évite le flash de données obsolètes au démarrage)
   useEffect(() => {
-    if (transactions && transactions.length > 0) {
-      try {
-        const stripBase64 = (url?: string) => (url && url.startsWith('data:') ? undefined : url);
-        const lightweightForStorage = transactions.slice(0, 80).map((t) => ({
-          ...t,
-          proofUrl: stripBase64(t.proofUrl),
-          zelleProofUrl: stripBase64(t.zelleProofUrl),
-          haitiInboundProofUrl: stripBase64(t.haitiInboundProofUrl),
-        }));
-        localStorage.setItem('dalexis_transactions', JSON.stringify(lightweightForStorage));
-      } catch (err) {
-        console.warn('Quota localStorage atteint pour dalexis_transactions, purge du cache local:', err);
-        try {
-          localStorage.removeItem('dalexis_transactions');
-        } catch {}
-      }
-    }
-  }, [transactions]);
+    try {
+      localStorage.removeItem('dalexis_transactions');
+    } catch {}
+  }, []);
 
   const [accountBalances, setAccountBalances] = useState<AccountBalance[]>(() => {
     const saved = localStorage.getItem('dalexis_balances');
@@ -702,9 +677,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [settlements]);
 
-  // Réinitialisation automatique des règlements locaux lorsque la base de données ne contient aucune transaction
+  // Réinitialisation automatique des règlements locaux lorsque la base de données confirmée ne contient aucune transaction
   useEffect(() => {
-    if (transactions.length === 0) {
+    if (hasLoadedTransactions && transactions.length === 0) {
       try {
         localStorage.removeItem('dalexis_transactions');
       } catch {}
@@ -715,7 +690,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {}
       }
     }
-  }, [transactions.length, settlements.length]);
+  }, [hasLoadedTransactions, transactions.length, settlements.length]);
 
   const [dbDeposits, setDbDeposits] = useState<WeeklyDepositRecord[]>([]);
 
@@ -1156,6 +1131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
             return merged as Transaction[];
           });
+          setHasLoadedTransactions(true);
         }
 
         // Soldes de trésorerie avec stabilité de référence
@@ -1226,7 +1202,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setNodeConnectionStatus('connected');
       } catch (err) {
         console.warn('Backend API non joignable, maintien du mode local/mémoire:', err);
-        if (isMounted && !isSilent) setNodeConnectionStatus('offline');
+        if (isMounted) {
+          if (!isSilent) setNodeConnectionStatus('offline');
+          if (isAuthenticated) setHasLoadedTransactions(true);
+        }
       } finally {
         isSyncing = false;
       }
@@ -2537,6 +2516,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             'overview';
           setActiveTab(targetTab);
         }
+        setHasLoadedTransactions(false);
+        setTransactions([]);
         setIsAuthenticated(true);
         // Synchroniser immédiatement la liste des utilisateurs du backend
         api.users.getAll().then((data) => {
@@ -2566,6 +2547,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('dalexis_token');
     localStorage.removeItem('dalexis_user');
     localStorage.removeItem('dalexis_last_activity');
+    localStorage.removeItem('dalexis_transactions');
+    localStorage.removeItem('dalexis_balances');
+    localStorage.removeItem('dalexis_settlements');
+    setTransactions([]);
+    setDbDeposits([]);
+    setSettlements([]);
+    setHasLoadedTransactions(false);
     setIsAuthenticated(false);
     setCurrentUser(INITIAL_USERS[0]);
     setActiveTab('overview');
@@ -2618,6 +2606,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         selectedReceiptTx,
         setSelectedReceiptTx,
         nodeConnectionStatus,
+        isInitialLoading: isAuthenticated && !hasLoadedTransactions,
         unreadTasksCount,
         addUser,
         updateUser,

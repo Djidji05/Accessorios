@@ -9,7 +9,7 @@ interface KPICardsProps {
 }
 
 export const KPICards: React.FC<KPICardsProps> = ({ dateRange }) => {
-  const { currentUser, transactions, dopToHtgRate, usdToHtgRate, adminCommissionRate, serviceCommissionRates, t } = useApp();
+  const { currentUser, transactions, dopToHtgRate, usdToHtgRate, adminCommissionRate, serviceCommissionRates, isInitialLoading, t } = useApp();
 
   // Taux de référence direct USD -> DOP (ex: 58.0 DOP)
   const usdToDopRate = (usdToHtgRate && usdToHtgRate <= 100)
@@ -234,6 +234,28 @@ export const KPICards: React.FC<KPICardsProps> = ({ dateRange }) => {
       },
     ];
   };
+
+  if (isInitialLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[0, 1, 2].map((idx) => (
+          <div
+            key={idx}
+            className="bg-white dark:bg-slate-900 rounded-[22px] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs animate-pulse flex flex-col justify-between min-h-[124px]"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800" />
+            </div>
+            <div className="space-y-2.5">
+              <div className="h-7 w-32 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-3 w-40 rounded bg-slate-100 dark:bg-slate-800" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   const cards = getCardsData();
 

@@ -31,7 +31,6 @@ router.get('/deposits', authMiddleware, async (req, res) => {
     const deposits = await prisma.agentDeposit.findMany({
       where: whereClause,
       orderBy: { createdAt: 'desc' },
-      take: 200,
     });
 
     return res.json(deposits);
