@@ -31,6 +31,7 @@ import { eventBus } from '../core/eventBus';
 import { api } from '../services/api';
 import { Language, Translations, translations, translateText } from '../i18n/translations';
 import { soundPlayer } from '../utils/audioNotification';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
 
 export const DEFAULT_SERVICE_COMMISSION_RATES: Record<string, number> = {
   moncash: 1.0,
@@ -1621,27 +1622,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const zelleFeeRate = isZelle ? serviceFeePct : 0.5;
     const zelleCommRate = isZelle ? serviceCommPct : 1.0;
-    const zelleFeeUSD = isZelle && zelleFeeRate > 0 ? Math.round(finalAmountUSD * (zelleFeeRate / 100) * 100) / 100 : 0;
-    const zelleCommissionUSD = isZelle && zelleCommRate > 0 ? Math.round(finalAmountUSD * (zelleCommRate / 100) * 100) / 100 : 0;
+    const zelleBreakdownUSD = isZelle
+      ? calculateInclusiveBreakdownUSD(finalAmountUSD, zelleFeeRate, zelleCommRate)
+      : { netUSD: 0, feeUSD: 0, commissionUSD: 0 };
+    const zelleFeeUSD = zelleBreakdownUSD.feeUSD;
+    const zelleCommissionUSD = zelleBreakdownUSD.commissionUSD;
 
     const explicitCommDOP = (data.commissionDOP !== undefined && data.commissionDOP !== null) ? data.commissionDOP : undefined;
     const explicitFeeDOP = (data.feeDOP !== undefined && data.feeDOP !== null) ? data.feeDOP : undefined;
+    const dopBreakdown = isHaitiInbound
+      ? { netDOP: finalAmountDOP, feeDOP: 0, commissionDOP: 0 }
+      : calculateInclusiveBreakdownDOP(finalAmountDOP, serviceFeePct, serviceCommPct);
 
     const finalFeeDOP = isHaitiInbound || serviceFeePct <= 0
       ? 0
-      : (explicitFeeDOP !== undefined
-        ? explicitFeeDOP
-        : (isZelle
-          ? (zelleFeeUSD > 0 ? Math.max(1, Math.round(zelleFeeUSD * usdToDop)) : 0)
-          : (finalAmountDOP > 0 ? Math.max(1, Math.round(finalAmountDOP * (serviceFeePct / 100))) : 0)));
+      : (explicitFeeDOP !== undefined ? explicitFeeDOP : dopBreakdown.feeDOP);
 
     const finalCommDOP = isHaitiInbound || serviceCommPct <= 0
       ? 0
-      : (explicitCommDOP !== undefined
-        ? explicitCommDOP
-        : (isZelle
-          ? (zelleCommissionUSD > 0 ? Math.max(1, Math.round(zelleCommissionUSD * usdToDop)) : 0)
-          : (finalAmountDOP > 0 ? Math.max(1, Math.round(finalAmountDOP * (serviceCommPct / 100))) : 0)));
+      : (explicitCommDOP !== undefined ? explicitCommDOP : dopBreakdown.commissionDOP);
 
     const netDOP = isHaitiInbound ? finalAmountDOP : Math.max(0, finalAmountDOP - finalFeeDOP - finalCommDOP);
     const finalAmountHTG = isHaitiInbound
@@ -1829,11 +1828,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const numUSD = tx.amountUSD || Math.round((tx.amountDOP / appliedRate) * 100) / 100;
       const zFeePct = serviceFeeRates['zelle'] ?? 0.5;
       const zCommPct = serviceCommissionRates['zelle'] ?? 1.0;
-      const finalFeeUSD = zFeePct > 0 ? Math.round(numUSD * (zFeePct / 100) * 100) / 100 : 0;
-      const finalCommUSD = zCommPct > 0 ? Math.round(numUSD * (zCommPct / 100) * 100) / 100 : 0;
-      const finalFeeDOP = zFeePct > 0 && finalFeeUSD > 0 ? Math.max(1, Math.round(finalFeeUSD * appliedRate)) : 0;
-      const finalCommDOP = zCommPct > 0 && finalCommUSD > 0 ? Math.max(1, Math.round(finalCommUSD * appliedRate)) : 0;
-      const grossDOP = Math.round(numUSD * appliedRate);
+      const fallbackUSD = calculateInclusiveBreakdownUSD(numUSD, zFeePct, zCommPct);
+      const grossDOP = tx.amountDOP > 0 ? tx.amountDOP : Math.round(numUSD * appliedRate);
+      const fallbackDOP = calculateInclusiveBreakdownDOP(grossDOP, zFeePct, zCommPct);
+
+      const finalFeeDOP = (tx.feeDOP !== undefined && tx.feeDOP !== null) ? tx.feeDOP : fallbackDOP.feeDOP;
+      const finalCommDOP = (tx.commissionDOP !== undefined && tx.commissionDOP !== null) ? tx.commissionDOP : fallbackDOP.commissionDOP;
+      const finalFeeUSD = (tx.zelleFeeUSD !== undefined && tx.zelleFeeUSD !== null)
+        ? tx.zelleFeeUSD
+        : (tx.feeDOP !== undefined && tx.feeDOP !== null ? Math.round((tx.feeDOP / appliedRate) * 100) / 100 : fallbackUSD.feeUSD);
+      const finalCommUSD = (tx.zelleCommissionUSD !== undefined && tx.zelleCommissionUSD !== null)
+        ? tx.zelleCommissionUSD
+        : (tx.commissionDOP !== undefined && tx.commissionDOP !== null ? Math.round((tx.commissionDOP / appliedRate) * 100) / 100 : fallbackUSD.commissionUSD);
+
       const netUSD = Math.max(0, Math.round((numUSD - finalFeeUSD - finalCommUSD) * 100) / 100);
       const netDOP = Math.max(0, grossDOP - finalFeeDOP - finalCommDOP);
       const finalPayoutCurrency = tx.netPayoutCurrency === 'USD' ? 'USD' : 'DOP';

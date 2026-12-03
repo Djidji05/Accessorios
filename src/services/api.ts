@@ -107,6 +107,7 @@ export const api = {
             ? (t.amountHTG && t.amountHTG > 0 ? t.amountHTG : Math.round((t.amountDOP || 0) * rate))
             : Math.round(netDOP * rate);
 
+          const zRate = (t.exchangeRate && t.exchangeRate > 10) ? t.exchangeRate : 58;
           return {
             ...t,
             serviceType: isHaitiInbound ? 'haiti_inbound_cash' : t.serviceType,
@@ -118,8 +119,8 @@ export const api = {
               : isZelle
               ? Math.max(0, (t.amountDOP || 0) - computedFeeDOP - computedCommDOP)
               : t.netPayoutAmount,
-            zelleFeeUSD: isZelle && t.amountUSD ? Number((t.amountUSD * 0.005).toFixed(2)) : t.zelleFeeUSD,
-            zelleCommissionUSD: isZelle && t.amountUSD ? Number((t.amountUSD * 0.01).toFixed(2)) : t.zelleCommissionUSD,
+            zelleFeeUSD: isZelle ? (t.zelleFeeUSD ?? (t.feeDOP !== undefined && t.feeDOP !== null ? Math.round((t.feeDOP / zRate) * 100) / 100 : (t.amountUSD ? Number((t.amountUSD * 0.005).toFixed(2)) : 0))) : t.zelleFeeUSD,
+            zelleCommissionUSD: isZelle ? (t.zelleCommissionUSD ?? (t.commissionDOP !== undefined && t.commissionDOP !== null ? Math.round((t.commissionDOP / zRate) * 100) / 100 : (t.amountUSD ? Number((t.amountUSD * 0.01).toFixed(2)) : 0))) : t.zelleCommissionUSD,
             proofUrl: finalProof || t.zelleProofUrl || t.haitiInboundProofUrl,
             zelleProofUrl: isZelle ? (finalProof || t.zelleProofUrl) : t.zelleProofUrl,
             zelleStatus: isZelle

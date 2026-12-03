@@ -28,6 +28,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { WeeklySettlement } from '../types';
 import { Pagination } from '../components/Pagination';
+import { getAgentCommissionBaseDOP } from '../utils/commissionCalculator';
 
 export const WeeklySettlementsView: React.FC = () => {
   const { settlements, transactions, currentUser, recordAgentDeposit, clearSettlements, availableUsers, serviceCommissionRates, dbDeposits, t, currentLang } = useApp();
@@ -181,7 +182,8 @@ export const WeeklySettlementsView: React.FC = () => {
         ? creatorUser.commissionRate
         : undefined;
       const effectiveRate = userCommRate !== undefined ? userCommRate : (serviceCommissionRates[tx.operator] ?? 1.0);
-      const comm = isInbound || effectiveRate <= 0 ? 0 : Math.max(1, Math.round((tx.amountDOP || 0) * (effectiveRate / 100)));
+      const agentBaseDOP = getAgentCommissionBaseDOP(tx);
+      const comm = isInbound || effectiveRate <= 0 ? 0 : Math.max(1, Math.round(agentBaseDOP * (effectiveRate / 100)));
       if (!existing) {
         weekGroups.set(key, {
           agentId: tx.createdByNode || 'agent_node',

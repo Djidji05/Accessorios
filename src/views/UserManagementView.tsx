@@ -52,6 +52,7 @@ import { api } from '../services/api';
 import { Pagination } from '../components/Pagination';
 import { DateRangePicker, DateRange } from '../components/DateRangePicker';
 import { compressImage } from '../utils/imageCompressor';
+import { getAgentCommissionBaseDOP } from '../utils/commissionCalculator';
 
 export const UserManagementView: React.FC = () => {
   const { 
@@ -298,7 +299,7 @@ export const UserManagementView: React.FC = () => {
       if (t.serviceType === 'haiti_inbound_cash') return sum;
       const rateForTx = getEffectiveRateForDate(t.createdAt, user);
       if (rateForTx <= 0) return sum;
-      return sum + Math.round((t.amountDOP || 0) * (rateForTx / 100));
+      return sum + Math.round(getAgentCommissionBaseDOP(t) * (rateForTx / 100));
     }, 0);
 
     const userSettlements = settlements.filter(s => 
@@ -639,7 +640,7 @@ export const UserManagementView: React.FC = () => {
       if (t.serviceType === 'haiti_inbound_cash') return sum;
       const rateForTx = getEffectiveRateForDate(t.createdAt, inspectedUser);
       if (rateForTx <= 0) return sum;
-      return sum + Math.round((t.amountDOP || 0) * (rateForTx / 100));
+      return sum + Math.round(getAgentCommissionBaseDOP(t) * (rateForTx / 100));
     }, 0);
 
     // Service breakdown
@@ -661,7 +662,7 @@ export const UserManagementView: React.FC = () => {
         if (t.serviceType === 'haiti_inbound_cash') return sum;
         const rateForTx = getEffectiveRateForDate(t.createdAt, inspectedUser);
         if (rateForTx <= 0) return sum;
-        return sum + Math.round((t.amountDOP || 0) * (rateForTx / 100));
+        return sum + Math.round(getAgentCommissionBaseDOP(t) * (rateForTx / 100));
       }, 0);
       const percentage = periodVolumeDOP > 0 ? Math.round((volumeDOP / periodVolumeDOP) * 100) : 0;
       return {
@@ -705,7 +706,7 @@ export const UserManagementView: React.FC = () => {
       if (t.serviceType === 'haiti_inbound_cash') return sum;
       const rateForTx = getEffectiveRateForDate(t.createdAt, inspectedUser);
       if (rateForTx <= 0) return sum;
-      return sum + Math.round((t.amountDOP || 0) * (rateForTx / 100));
+      return sum + Math.round(getAgentCommissionBaseDOP(t) * (rateForTx / 100));
     }, 0);
     const cumulativeDebtAllTime = userSettlements.length > 0 
       ? userSettlements.reduce((sum, s) => sum + s.remainingBalance, 0)

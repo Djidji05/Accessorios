@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { OperatorBadge } from './OperatorBadge';
 import { DateRange } from './DateRangePicker';
 import { Pagination } from './Pagination';
+import { getAgentCommissionBaseDOP, getDisplayedServiceRatePercent } from '../utils/commissionCalculator';
 
 interface TransactionsTableProps {
   dateRange?: DateRange;
@@ -176,7 +177,7 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({ dateRange 
           <tbody className="divide-y divide-slate-100 font-sans">
             {paginatedTransactions.map((tx) => {
               const isHaitiInbound = tx.serviceType === 'haiti_inbound_cash';
-              const adminRate = isHaitiInbound ? 0 : ((tx.amountDOP && tx.amountDOP > 0 && tx.commissionDOP !== undefined && tx.commissionDOP !== null) ? Math.round((tx.commissionDOP / tx.amountDOP) * 1000) / 10 : (serviceCommissionRates[tx.operator] ?? adminCommissionRate ?? 1.0));
+              const adminRate = isHaitiInbound ? 0 : ((tx.commissionDOP !== undefined && tx.commissionDOP !== null) ? getDisplayedServiceRatePercent(tx, tx.commissionDOP) : (serviceCommissionRates[tx.operator] ?? adminCommissionRate ?? 1.0));
               const adminCommDOP = isHaitiInbound ? 0 : (tx.commissionDOP !== undefined && tx.commissionDOP !== null ? tx.commissionDOP : (adminRate <= 0 ? 0 : Math.max(1, Math.round(tx.amountDOP * (adminRate / 100)))));
 
               const creatorUser = availableUsers?.find(u => 
@@ -185,7 +186,8 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({ dateRange 
                 (u.username && tx.createdByName && u.username.toLowerCase() === tx.createdByName.toLowerCase())
               );
               const agentRate = isHaitiInbound ? 0 : getAgentRateForTx(tx.createdAt, creatorUser);
-              const agentCommDOP = isHaitiInbound || agentRate <= 0 ? 0 : Math.max(1, Math.round(tx.amountDOP * (agentRate / 100)));
+              const agentBaseDOP = getAgentCommissionBaseDOP(tx);
+              const agentCommDOP = isHaitiInbound || agentRate <= 0 ? 0 : Math.max(1, Math.round(agentBaseDOP * (agentRate / 100)));
 
               return (
                 <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">

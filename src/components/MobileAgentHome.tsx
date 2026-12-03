@@ -52,6 +52,7 @@ import { ZellePayoutModal } from './ZellePayoutModal';
 import { HaitiInboundPayoutModal } from './HaitiInboundPayoutModal';
 import { ImageViewerModal } from './ImageViewerModal';
 import { compressImage } from '../utils/imageCompressor';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
 
 const SERVICES_LIST: {
   id: OperatorCode | 'more';
@@ -391,8 +392,7 @@ export const MobileAgentHome: React.FC = () => {
     const numAmountDOP = parseFloat(amountDOP) || 0;
     const activeFeeRate = serviceFeeRates[selectedService] ?? 0.5;
     const activeCommRate = serviceCommissionRates[selectedService] ?? 1.0;
-    const feeDOP = numAmountDOP > 0 && activeFeeRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeFeeRate / 100))) : 0;
-    const commissionDOP = numAmountDOP > 0 && activeCommRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeCommRate / 100))) : 0;
+    const { feeDOP, commissionDOP } = calculateInclusiveBreakdownDOP(numAmountDOP, activeFeeRate, activeCommRate);
 
     const isNoBeneficiaryOperator = ['digicel', 'claro', 'altice', 'natcom'].includes(selectedService);
     const defaultReceiver = isNoBeneficiaryOperator 
@@ -523,6 +523,8 @@ export const MobileAgentHome: React.FC = () => {
 
     const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
     const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
+    const grossDOP = Math.round(amountVal * usdToDop);
+    const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculateInclusiveBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
 
     const res = createTransaction({
       senderName: clientName,
@@ -532,9 +534,9 @@ export const MobileAgentHome: React.FC = () => {
       operator: 'zelle',
       serviceType: 'transfer',
       amountUSD: amountVal,
-      amountDOP: Math.round(amountVal * usdToDop),
-      feeDOP: zelleFeePct > 0 ? Math.round(amountVal * (zelleFeePct / 100) * usdToDop) : 0,
-      commissionDOP: zelleCommPct > 0 ? Math.round(amountVal * (zelleCommPct / 100) * usdToDop) : 0,
+      amountDOP: grossDOP,
+      feeDOP: zelleFeeDOP,
+      commissionDOP: zelleCommDOP,
       proofUrl: zelleProofImage,
       zelleProofUrl: zelleProofImage,
       payoutCurrency: zellePayoutCurrency,
@@ -781,9 +783,7 @@ export const MobileAgentHome: React.FC = () => {
     const numAmountDOP = parseFloat(amountDOP) || 0;
     const activeFeeRate = serviceFeeRates[selectedService] ?? 0.5;
     const activeCommRate = serviceCommissionRates[selectedService] ?? 1.0;
-    const previewFeeDOP = numAmountDOP > 0 && activeFeeRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeFeeRate / 100))) : 0;
-    const previewCommDOP = numAmountDOP > 0 && activeCommRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeCommRate / 100))) : 0;
-    const previewNetDOP = Math.max(0, numAmountDOP - previewFeeDOP - previewCommDOP);
+    const { feeDOP: previewFeeDOP, commissionDOP: previewCommDOP, netDOP: previewNetDOP } = calculateInclusiveBreakdownDOP(numAmountDOP, activeFeeRate, activeCommRate);
     const computedHTG = Math.round(previewNetDOP * dopToHtgRate);
     const serviceInfo = SERVICES_LIST.find(s => s.id === selectedService);
     const isNoBeneficiaryOperator = ['digicel', 'claro', 'altice', 'natcom'].includes(selectedService);
@@ -796,9 +796,7 @@ export const MobileAgentHome: React.FC = () => {
       const numUSD = parseFloat(zelleAmountUSD) || 0;
       const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
       const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
-      const feeUSD = zelleFeePct > 0 ? Math.round(numUSD * (zelleFeePct / 100) * 100) / 100 : 0;
-      const commUSD = zelleCommPct > 0 ? Math.round(numUSD * (zelleCommPct / 100) * 100) / 100 : 0;
-      const netUSD = Math.max(0, Math.round((numUSD - feeUSD - commUSD) * 100) / 100);
+      const { feeUSD, commissionUSD: commUSD, netUSD } = calculateInclusiveBreakdownUSD(numUSD, zelleFeePct, zelleCommPct);
       const netPayoutDOP = Math.round(netUSD * usdToDop);
       const displayPayout = zellePayoutCurrency === 'DOP' ? `${netPayoutDOP.toLocaleString()} DOP` : `${netUSD.toFixed(2)} USD`;
 

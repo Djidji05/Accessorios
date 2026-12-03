@@ -37,6 +37,7 @@ import { ZellePayoutModal } from '../components/ZellePayoutModal';
 import { HaitiInboundPayoutModal } from '../components/HaitiInboundPayoutModal';
 import { ImageViewerModal } from '../components/ImageViewerModal';
 import { compressImage } from '../utils/imageCompressor';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
 
 const OPERATOR_VISUAL_CARDS: Record<
   OperatorCode,
@@ -205,9 +206,7 @@ export const OperationsGuichetView: React.FC = () => {
   const numAmountDOP = parseFloat(amountDOP) || 0;
   const activeFeeRate = operator ? (serviceFeeRates[operator] ?? 0.5) : 0.5;
   const activeCommRate = operator ? (serviceCommissionRates[operator] ?? 1.0) : 1.0;
-  const feeDOP = numAmountDOP > 0 && activeFeeRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeFeeRate / 100))) : 0;
-  const commissionDOP = numAmountDOP > 0 && activeCommRate > 0 ? Math.max(1, Math.round(numAmountDOP * (activeCommRate / 100))) : 0;
-  const netDOP = Math.max(0, numAmountDOP - feeDOP - commissionDOP);
+  const { feeDOP, commissionDOP, netDOP } = calculateInclusiveBreakdownDOP(numAmountDOP, activeFeeRate, activeCommRate);
   const computedHTG = Math.round(netDOP * dopToHtgRate);
 
   // Filtrage des transactions récentes de l'opérateur au guichet
@@ -340,6 +339,8 @@ export const OperationsGuichetView: React.FC = () => {
 
       const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
       const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
+      const grossDOP = Math.round(numUSD * usdToDop);
+      const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculateInclusiveBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
 
       const result = createTransaction({
         senderName: clientName,
@@ -349,9 +350,9 @@ export const OperationsGuichetView: React.FC = () => {
         operator: 'zelle',
         serviceType: 'transfer',
         amountUSD: numUSD,
-        amountDOP: Math.round(numUSD * usdToDop),
-        feeDOP: Math.round(numUSD * (zelleFeePct / 100) * usdToDop),
-        commissionDOP: Math.round(numUSD * (zelleCommPct / 100) * usdToDop),
+        amountDOP: grossDOP,
+        feeDOP: zelleFeeDOP,
+        commissionDOP: zelleCommDOP,
         proofUrl: zelleProofImage,
         zelleProofUrl: zelleProofImage,
         payoutCurrency: zellePayoutCurrency,
@@ -1160,9 +1161,7 @@ export const OperationsGuichetView: React.FC = () => {
         : ((usdToHtgRate && dopToHtgRate && dopToHtgRate > 0) ? (usdToHtgRate / dopToHtgRate) : 58.0);
                 const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
                 const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
-                const feeUSD = Math.round(numUSD * (zelleFeePct / 100) * 100) / 100;
-                const commUSD = Math.round(numUSD * (zelleCommPct / 100) * 100) / 100;
-                const netUSD = Math.max(0, Math.round((numUSD - feeUSD - commUSD) * 100) / 100);
+                const { feeUSD, commissionUSD: commUSD, netUSD } = calculateInclusiveBreakdownUSD(numUSD, zelleFeePct, zelleCommPct);
                 const netDOP = Math.round(netUSD * usdToDop);
                 const netUSDExact = netUSD;
                 const netPayout = zellePayoutCurrency === 'DOP' ? netDOP : netUSDExact;

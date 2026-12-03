@@ -245,13 +245,32 @@ router.post('/', authMiddleware, async (req, res) => {
     const channel = isHaitiCash ? 'haiti_cash' : 'digital_telecom';
     const targetRole = (isZelle || isHaitiInbound) ? 'admin' : (isHaitiCash ? 'agent_haiti' : 'gestionnaire');
 
-    // Calcul systématique des frais et commissions (Dépôt = strictement 0, ou si taux configuré à 0%)
-    const expectedFeeDOP = (activeFeePercent <= 0 || amountDOP <= 0) ? 0 : Math.max(1, Math.round(amountDOP * (activeFeePercent / 100)));
-    const expectedCommDOP = (activeCommPercent <= 0 || amountDOP <= 0) ? 0 : Math.max(1, Math.round(amountDOP * (activeCommPercent / 100)));
+    // Calcul Option A (frais et commissions appliqués sur le montant net envoyé; Dépôt = strictement 0)
+    const feePct = activeFeePercent > 0 ? activeFeePercent : 0;
+    const commPct = activeCommPercent > 0 ? activeCommPercent : 0;
+    const totalPct = feePct + commPct;
 
-    const finalFeeDOP = isHaitiInbound ? 0 : expectedFeeDOP;
-    const finalCommDOP = isHaitiInbound ? 0 : expectedCommDOP;
-    const netDOP = isHaitiInbound ? amountDOP : Math.max(0, amountDOP - finalFeeDOP - finalCommDOP);
+    let finalFeeDOP = 0;
+    let finalCommDOP = 0;
+    let netDOP = amountDOP;
+
+    if (!isHaitiInbound && amountDOP > 0 && totalPct > 0) {
+      const roundedGross = Math.round(amountDOP);
+      netDOP = Math.round(roundedGross / (1 + totalPct / 100));
+      const totalDeducted = Math.max(0, roundedGross - netDOP);
+
+      if (feePct === 0) {
+        finalFeeDOP = 0;
+        finalCommDOP = totalDeducted;
+      } else if (commPct === 0) {
+        finalFeeDOP = totalDeducted;
+        finalCommDOP = 0;
+      } else {
+        finalFeeDOP = Math.round(totalDeducted * (feePct / totalPct));
+        finalCommDOP = Math.max(0, totalDeducted - finalFeeDOP);
+      }
+    }
+
     const amountHTG = isHaitiInbound
       ? (rawAmountHTG && rawAmountHTG > 0 ? Math.round(rawAmountHTG) : Math.round(amountDOP * exchangeRate))
       : Math.round(netDOP * exchangeRate);

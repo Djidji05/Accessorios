@@ -19,6 +19,7 @@ import {
 import { Transaction } from '../types';
 import { useApp } from '../context/AppContext';
 import { ImageViewerModal } from './ImageViewerModal';
+import { calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
 
 interface ZellePayoutModalProps {
   tx: Transaction | null;
@@ -70,11 +71,16 @@ export const ZellePayoutModal: React.FC<ZellePayoutModalProps> = ({
     ? (Math.round((tx.commissionDOP / tx.amountDOP) * 1000) / 10)
     : (serviceCommissionRates['zelle'] ?? 1.0);
 
-  const feeUSD = zFeePct > 0 ? Math.round(amountUSD * (zFeePct / 100) * 100) / 100 : 0;
+  const zBreakdownUSD = calculateInclusiveBreakdownUSD(amountUSD, zFeePct, zCommPct);
+  const feeUSD = (tx.zelleFeeUSD !== undefined && tx.zelleFeeUSD !== null)
+    ? tx.zelleFeeUSD
+    : (tx.feeDOP !== undefined && tx.feeDOP !== null ? Math.round((tx.feeDOP / appliedRate) * 100) / 100 : zBreakdownUSD.feeUSD);
   const feeDOP = (tx.feeDOP !== undefined && tx.feeDOP !== null) ? tx.feeDOP : (zFeePct > 0 && feeUSD > 0 ? Math.max(1, Math.round(feeUSD * appliedRate)) : 0);
   const effectiveFeePct = zFeePct;
 
-  const commUSD = zCommPct > 0 ? Math.round(amountUSD * (zCommPct / 100) * 100) / 100 : 0;
+  const commUSD = (tx.zelleCommissionUSD !== undefined && tx.zelleCommissionUSD !== null)
+    ? tx.zelleCommissionUSD
+    : (tx.commissionDOP !== undefined && tx.commissionDOP !== null ? Math.round((tx.commissionDOP / appliedRate) * 100) / 100 : zBreakdownUSD.commissionUSD);
   const commDOP = (tx.commissionDOP !== undefined && tx.commissionDOP !== null) ? tx.commissionDOP : (zCommPct > 0 && commUSD > 0 ? Math.max(1, Math.round(commUSD * appliedRate)) : 0);
   const effectiveCommPct = zCommPct;
 

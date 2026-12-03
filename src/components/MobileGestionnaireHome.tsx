@@ -43,6 +43,7 @@ import { Language } from '../i18n/translations';
 import { OperatorCode, ServiceType, Transaction } from '../types';
 import { OperatorBadge } from './OperatorBadge';
 import { getOperatorLogo } from '../utils/operatorLogos';
+import { calculateInclusiveBreakdownDOP } from '../utils/commissionCalculator';
 import { compressImage } from '../utils/imageCompressor';
 
 const OPERATORS_LIST: { 
@@ -251,10 +252,9 @@ export const MobileGestionnaireHome: React.FC = () => {
 
     setIsSubmittingDirect(true);
 
-    const activeFeeRate = (serviceFeeRates[directOperator] ?? 0.5) / 100;
-    const activeCommRate = (serviceCommissionRates[directOperator] ?? 1.0) / 100;
-    const feeDOP = activeFeeRate > 0 ? Math.round(numAmount * activeFeeRate) : 0;
-    const commDOP = activeCommRate > 0 ? Math.round(numAmount * activeCommRate) : 0;
+    const activeFeePct = serviceFeeRates[directOperator] ?? 0.5;
+    const activeCommPct = serviceCommissionRates[directOperator] ?? 1.0;
+    const { feeDOP, commissionDOP: commDOP } = calculateInclusiveBreakdownDOP(numAmount, activeFeePct, activeCommPct);
 
     const finalReceiverName = isNoBeneficiaryOperator
       ? (directReceiverName.trim() || `Recharge ${directOperator.toUpperCase()}`)
