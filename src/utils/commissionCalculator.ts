@@ -1,16 +1,11 @@
 /**
- * Calculateur de commissions à 2 zones (base 10%, adapté proportionnellement × taux / 10) :
- * Zone 1 (1 – 4 899 DOP) : tranches de 500 DOP (+25 sur .300/.800)
- * - 1 - 399 DOP     -> 25 DOP
- * - 400 - 799 DOP   -> 50 DOP  (ex: 550 -> 500 net)
- * - 800 - 899 DOP   -> 75 DOP
- * - 900 - 1 299 DOP -> 100 DOP (ex: 1000 -> 900 net, 1100 -> 1000 net)
- * - 1 300 - 1 399   -> 125 DOP, etc. jusqu'à 4 800 - 4 899 -> 475 DOP
- * Zone 2 (>= 4 900 DOP) : tranches élargies de 1 100 DOP (+100 DOP par tranche)
- * - 4 900 - 5 599 DOP   -> 500 DOP (ex: 5000 -> 4500, 5400 -> 4900, 5500 -> 5000)
- * - 5 600 - 6 699 DOP   -> 600 DOP (ex: 6600 -> 6000)
- * - 10 000 - 11 099 DOP -> 1 000 DOP (ex: 10000 -> 9000, 11000 -> 10000)
- * - 21 000 - 22 099 DOP -> 2 000 DOP (ex: 22000 -> 20000), etc. à l'infini.
+ * Calculateur de commissions hybride (base 10%, adapté proportionnellement × taux / 10) :
+ * - Tranches spéciales « + frais » pour les gros paliers ronds :
+ *   4 900–5 599 -> 500 | 9 900–11 099 -> 1 000 | 14 900–16 599 -> 1 500
+ *   19 900–22 099 -> 2 000 | 29 900–33 099 -> 3 000
+ * - Grille fine universelle (+25 / +50 / +75 / +100 DOP) partout ailleurs :
+ *   < 400 -> 25 | 400–799 -> 50 | 800–899 -> 75 | 900–1 299 -> 100 | 1 300–1 399 -> 125
+ *   (ex: 11 300 -> 1 125, 11 500 -> 1 150, 11 800 -> 1 175, 33 399 -> 3 325, 42 000 -> 4 200)
  */
 
 // Date/heure de mise en service du nouveau barème.
@@ -29,14 +24,19 @@ export function getBaseTier10DOP(grossDOP: number): number {
   const g = Math.round(grossDOP);
   if (g <= 0) return 0;
   if (g < 400) return 25;
-  if (g < 4900) {
-    const shifted = g - 400;
-    const blockIndex = Math.floor(shifted / 500);
-    const rem = shifted % 500;
-    return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
-  }
-  if (g < 5600) return 500;
-  return 600 + Math.floor((g - 5600) / 1100) * 100;
+
+  // Tranches spéciales pour les gros montants « + frais »
+  if (g >= 4900 && g <= 5599) return 500;
+  if (g >= 9900 && g <= 11099) return 1000;
+  if (g >= 14900 && g <= 16599) return 1500;
+  if (g >= 19900 && g <= 22099) return 2000;
+  if (g >= 29900 && g <= 33099) return 3000;
+
+  // Grille fine universelle (+25 / +50 / +75 / +100 DOP)
+  const shifted = g - 400;
+  const blockIndex = Math.floor(shifted / 500);
+  const rem = shifted % 500;
+  return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
 }
 
 export function calculateInclusiveBreakdownDOP(
