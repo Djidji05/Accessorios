@@ -52,7 +52,7 @@ import { ZellePayoutModal } from './ZellePayoutModal';
 import { HaitiInboundPayoutModal } from './HaitiInboundPayoutModal';
 import { ImageViewerModal } from './ImageViewerModal';
 import { compressImage } from '../utils/imageCompressor';
-import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD, calculatePercentageBreakdownDOP } from '../utils/commissionCalculator';
 
 const SERVICES_LIST: {
   id: OperatorCode | 'more';
@@ -524,7 +524,7 @@ export const MobileAgentHome: React.FC = () => {
     const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
     const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
     const grossDOP = Math.round(amountVal * usdToDop);
-    const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculateInclusiveBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
+    const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculatePercentageBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
 
     const res = createTransaction({
       senderName: clientName,

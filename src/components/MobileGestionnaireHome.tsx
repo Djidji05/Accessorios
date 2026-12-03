@@ -43,7 +43,7 @@ import { Language } from '../i18n/translations';
 import { OperatorCode, ServiceType, Transaction } from '../types';
 import { OperatorBadge } from './OperatorBadge';
 import { getOperatorLogo } from '../utils/operatorLogos';
-import { calculateInclusiveBreakdownDOP } from '../utils/commissionCalculator';
+import { calculateInclusiveBreakdownDOP, calculatePercentageBreakdownDOP } from '../utils/commissionCalculator';
 import { compressImage } from '../utils/imageCompressor';
 
 const OPERATORS_LIST: { 
@@ -254,7 +254,9 @@ export const MobileGestionnaireHome: React.FC = () => {
 
     const activeFeePct = serviceFeeRates[directOperator] ?? 0.5;
     const activeCommPct = serviceCommissionRates[directOperator] ?? 1.0;
-    const { feeDOP, commissionDOP: commDOP } = calculateInclusiveBreakdownDOP(numAmount, activeFeePct, activeCommPct);
+    const { feeDOP, commissionDOP: commDOP } = directOperator === 'zelle'
+      ? calculatePercentageBreakdownDOP(numAmount, activeFeePct, activeCommPct)
+      : calculateInclusiveBreakdownDOP(numAmount, activeFeePct, activeCommPct);
 
     const finalReceiverName = isNoBeneficiaryOperator
       ? (directReceiverName.trim() || `Recharge ${directOperator.toUpperCase()}`)

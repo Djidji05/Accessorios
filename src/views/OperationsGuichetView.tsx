@@ -37,7 +37,7 @@ import { ZellePayoutModal } from '../components/ZellePayoutModal';
 import { HaitiInboundPayoutModal } from '../components/HaitiInboundPayoutModal';
 import { ImageViewerModal } from '../components/ImageViewerModal';
 import { compressImage } from '../utils/imageCompressor';
-import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD, calculatePercentageBreakdownDOP } from '../utils/commissionCalculator';
 
 const OPERATOR_VISUAL_CARDS: Record<
   OperatorCode,
@@ -340,7 +340,7 @@ export const OperationsGuichetView: React.FC = () => {
       const zelleFeePct = serviceFeeRates['zelle'] ?? 0.5;
       const zelleCommPct = serviceCommissionRates['zelle'] ?? 1.0;
       const grossDOP = Math.round(numUSD * usdToDop);
-      const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculateInclusiveBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
+      const { feeDOP: zelleFeeDOP, commissionDOP: zelleCommDOP } = calculatePercentageBreakdownDOP(grossDOP, zelleFeePct, zelleCommPct);
 
       const result = createTransaction({
         senderName: clientName,

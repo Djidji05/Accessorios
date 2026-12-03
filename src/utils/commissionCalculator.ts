@@ -1,16 +1,18 @@
 /**
  * Calculateur de commissions hybride (base 10%, adapté proportionnellement × taux / 10) :
- * - Tranches spéciales « + frais » pour les gros paliers ronds :
- *   4 900–5 599 -> 500 | 9 900–11 099 -> 1 000 | 14 900–16 599 -> 1 500
- *   19 900–22 099 -> 2 000 | 29 900–33 099 -> 3 000
+ * - Tranches spéciales « + frais » + ponts anti-chute sur les paliers ronds :
+ *   4 900–5 599 -> 500 | 5 900–6 699 -> 600 | 6 700–6 799 -> 650 | 6 800–6 899 -> 675
+ *   6 900–7 799 -> 700 | 7 800–7 899 -> 775 | 7 900–8 899 -> 800 | 8 900–9 999 -> 900
+ *   10 000–11 099 -> 1 000 | 14 900–16 599 -> 1 500 (pont 16 600–16 699 -> 1 600)
+ *   19 900–22 099 -> 2 000 (pont 22 100–22 199 -> 2 100)
+ *   29 900–33 099 -> 3 000 (pont 33 100–33 299 -> 3 100)
  * - Grille fine universelle (+25 / +50 / +75 / +100 DOP) partout ailleurs :
  *   < 400 -> 25 | 400–799 -> 50 | 800–899 -> 75 | 900–1 299 -> 100 | 1 300–1 399 -> 125
- *   (ex: 11 300 -> 1 125, 11 500 -> 1 150, 11 800 -> 1 175, 33 399 -> 3 325, 42 000 -> 4 200)
  */
 
 // Date/heure de mise en service du nouveau barème.
 // Toute transaction créée avant cette date conserve strictement l'ancien calcul de commission agent.
-export const NET_COMMISSION_EFFECTIVE_FROM = '2026-12-03T02:40:00.000Z';
+export const NET_COMMISSION_EFFECTIVE_FROM = '2026-12-03T05:15:00.000Z';
 export const NET_COMMISSION_EFFECTIVE_FROM_MS = new Date(NET_COMMISSION_EFFECTIVE_FROM).getTime();
 
 export function isNetCommissionTransaction(createdAt?: string | Date): boolean {
@@ -25,12 +27,24 @@ export function getBaseTier10DOP(grossDOP: number): number {
   if (g <= 0) return 0;
   if (g < 400) return 25;
 
-  // Tranches spéciales pour les gros montants « + frais »
+  // Tranches spéciales « + frais » & ponts anti-chute
   if (g >= 4900 && g <= 5599) return 500;
-  if (g >= 9900 && g <= 11099) return 1000;
+  if (g >= 5900 && g <= 6699) return 600;
+  if (g >= 6700 && g <= 6799) return 650;
+  if (g >= 6800 && g <= 6899) return 675;
+  if (g >= 6900 && g <= 7799) return 700;
+  if (g >= 7800 && g <= 7899) return 775;
+  if (g >= 7900 && g <= 8899) return 800;
+  if (g >= 8900 && g <= 9999) return 900;
+  if (g >= 10000 && g <= 11099) return 1000;
   if (g >= 14900 && g <= 16599) return 1500;
+  if (g >= 16600 && g <= 16699) return 1600;
   if (g >= 19900 && g <= 22099) return 2000;
+  if (g >= 22100 && g <= 22199) return 2100;
   if (g >= 29900 && g <= 33099) return 3000;
+  if (g >= 33100 && g <= 33199) return 3100;
+  if (g >= 33200 && g <= 33299) return 3200;
+  if (g >= 33300 && g <= 33399) return 3300;
 
   // Grille fine universelle (+25 / +50 / +75 / +100 DOP)
   const shifted = g - 400;
@@ -53,9 +67,34 @@ export function calculateInclusiveBreakdownDOP(
   }
 
   const base10 = getBaseTier10DOP(safeGross);
-  const feeDOP = feePct > 0 ? Math.min(safeGross, Math.round(base10 * (feePct / 10))) : 0;
+  const maxTotalDeduct = safeGross < 50 ? Math.floor(safeGross * 0.5) : safeGross;
+  const rawFee = feePct > 0 ? Math.round(base10 * (feePct / 10)) : 0;
+  const rawComm = commPct > 0 ? Math.round(base10 * (commPct / 10)) : 0;
+
+  const feeDOP = feePct > 0 ? Math.min(maxTotalDeduct, rawFee) : 0;
   const commissionDOP = commPct > 0
-    ? Math.min(Math.max(0, safeGross - feeDOP), Math.round(base10 * (commPct / 10)))
+    ? Math.min(Math.max(0, maxTotalDeduct - feeDOP), rawComm)
+    : 0;
+  const netDOP = Math.max(0, safeGross - feeDOP - commissionDOP);
+  return { netDOP, feeDOP, commissionDOP };
+}
+
+export function calculatePercentageBreakdownDOP(
+  grossDOP: number,
+  feePercent: number,
+  commPercent: number
+): { netDOP: number; feeDOP: number; commissionDOP: number } {
+  const safeGross = grossDOP > 0 ? Math.round(grossDOP) : 0;
+  const feePct = feePercent > 0 ? feePercent : 0;
+  const commPct = commPercent > 0 ? commPercent : 0;
+
+  if (safeGross <= 0 || (feePct <= 0 && commPct <= 0)) {
+    return { netDOP: safeGross, feeDOP: 0, commissionDOP: 0 };
+  }
+
+  const feeDOP = feePct > 0 ? Math.min(safeGross, Math.round(safeGross * (feePct / 100))) : 0;
+  const commissionDOP = commPct > 0
+    ? Math.min(Math.max(0, safeGross - feeDOP), Math.round(safeGross * (commPct / 100)))
     : 0;
   const netDOP = Math.max(0, safeGross - feeDOP - commissionDOP);
   return { netDOP, feeDOP, commissionDOP };

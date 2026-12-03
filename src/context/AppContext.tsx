@@ -31,7 +31,7 @@ import { eventBus } from '../core/eventBus';
 import { api } from '../services/api';
 import { Language, Translations, translations, translateText } from '../i18n/translations';
 import { soundPlayer } from '../utils/audioNotification';
-import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD } from '../utils/commissionCalculator';
+import { calculateInclusiveBreakdownDOP, calculateInclusiveBreakdownUSD, calculatePercentageBreakdownDOP } from '../utils/commissionCalculator';
 
 export const DEFAULT_SERVICE_COMMISSION_RATES: Record<string, number> = {
   moncash: 1.0,
@@ -1632,6 +1632,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const explicitFeeDOP = (data.feeDOP !== undefined && data.feeDOP !== null) ? data.feeDOP : undefined;
     const dopBreakdown = isHaitiInbound
       ? { netDOP: finalAmountDOP, feeDOP: 0, commissionDOP: 0 }
+      : isZelle
+      ? calculatePercentageBreakdownDOP(finalAmountDOP, serviceFeePct, serviceCommPct)
       : calculateInclusiveBreakdownDOP(finalAmountDOP, serviceFeePct, serviceCommPct);
 
     const finalFeeDOP = isHaitiInbound || serviceFeePct <= 0
@@ -1830,7 +1832,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const zCommPct = serviceCommissionRates['zelle'] ?? 1.0;
       const fallbackUSD = calculateInclusiveBreakdownUSD(numUSD, zFeePct, zCommPct);
       const grossDOP = tx.amountDOP > 0 ? tx.amountDOP : Math.round(numUSD * appliedRate);
-      const fallbackDOP = calculateInclusiveBreakdownDOP(grossDOP, zFeePct, zCommPct);
+      const fallbackDOP = calculatePercentageBreakdownDOP(grossDOP, zFeePct, zCommPct);
 
       const finalFeeDOP = (tx.feeDOP !== undefined && tx.feeDOP !== null) ? tx.feeDOP : fallbackDOP.feeDOP;
       const finalCommDOP = (tx.commissionDOP !== undefined && tx.commissionDOP !== null) ? tx.commissionDOP : fallbackDOP.commissionDOP;

@@ -256,26 +256,50 @@ router.post('/', authMiddleware, async (req, res) => {
 
     if (!isHaitiInbound && amountDOP > 0 && totalPct > 0) {
       const roundedGross = Math.round(amountDOP);
-      const getBaseTier10DOP = (g: number) => {
-        if (g <= 0) return 0;
-        if (g < 400) return 25;
-        if (g >= 4900 && g <= 5599) return 500;
-        if (g >= 9900 && g <= 11099) return 1000;
-        if (g >= 14900 && g <= 16599) return 1500;
-        if (g >= 19900 && g <= 22099) return 2000;
-        if (g >= 29900 && g <= 33099) return 3000;
-        const shifted = g - 400;
-        const blockIndex = Math.floor(shifted / 500);
-        const rem = shifted % 500;
-        return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
-      };
+      if (isZelle) {
+        finalFeeDOP = feePct > 0 ? Math.min(roundedGross, Math.round(roundedGross * (feePct / 100))) : 0;
+        finalCommDOP = commPct > 0
+          ? Math.min(Math.max(0, roundedGross - finalFeeDOP), Math.round(roundedGross * (commPct / 100)))
+          : 0;
+        netDOP = Math.max(0, roundedGross - finalFeeDOP - finalCommDOP);
+      } else {
+        const getBaseTier10DOP = (g: number) => {
+          if (g <= 0) return 0;
+          if (g < 400) return 25;
+          if (g >= 4900 && g <= 5599) return 500;
+          if (g >= 5900 && g <= 6699) return 600;
+          if (g >= 6700 && g <= 6799) return 650;
+          if (g >= 6800 && g <= 6899) return 675;
+          if (g >= 6900 && g <= 7799) return 700;
+          if (g >= 7800 && g <= 7899) return 775;
+          if (g >= 7900 && g <= 8899) return 800;
+          if (g >= 8900 && g <= 9999) return 900;
+          if (g >= 10000 && g <= 11099) return 1000;
+          if (g >= 14900 && g <= 16599) return 1500;
+          if (g >= 16600 && g <= 16699) return 1600;
+          if (g >= 19900 && g <= 22099) return 2000;
+          if (g >= 22100 && g <= 22199) return 2100;
+          if (g >= 29900 && g <= 33099) return 3000;
+          if (g >= 33100 && g <= 33199) return 3100;
+          if (g >= 33200 && g <= 33299) return 3200;
+          if (g >= 33300 && g <= 33399) return 3300;
+          const shifted = g - 400;
+          const blockIndex = Math.floor(shifted / 500);
+          const rem = shifted % 500;
+          return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
+        };
 
-      const base10 = getBaseTier10DOP(roundedGross);
-      finalFeeDOP = feePct > 0 ? Math.min(roundedGross, Math.round(base10 * (feePct / 10))) : 0;
-      finalCommDOP = commPct > 0
-        ? Math.min(Math.max(0, roundedGross - finalFeeDOP), Math.round(base10 * (commPct / 10)))
-        : 0;
-      netDOP = Math.max(0, roundedGross - finalFeeDOP - finalCommDOP);
+        const base10 = getBaseTier10DOP(roundedGross);
+        const maxTotalDeduct = roundedGross < 50 ? Math.floor(roundedGross * 0.5) : roundedGross;
+        const rawFee = feePct > 0 ? Math.round(base10 * (feePct / 10)) : 0;
+        const rawComm = commPct > 0 ? Math.round(base10 * (commPct / 10)) : 0;
+
+        finalFeeDOP = feePct > 0 ? Math.min(maxTotalDeduct, rawFee) : 0;
+        finalCommDOP = commPct > 0
+          ? Math.min(Math.max(0, maxTotalDeduct - finalFeeDOP), rawComm)
+          : 0;
+        netDOP = Math.max(0, roundedGross - finalFeeDOP - finalCommDOP);
+      }
     }
 
     const amountHTG = isHaitiInbound
