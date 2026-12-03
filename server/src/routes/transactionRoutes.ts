@@ -256,18 +256,31 @@ router.post('/', authMiddleware, async (req, res) => {
 
     if (!isHaitiInbound && amountDOP > 0 && totalPct > 0) {
       const roundedGross = Math.round(amountDOP);
-      netDOP = Math.round(roundedGross / (1 + totalPct / 100));
-      const totalDeducted = Math.max(0, roundedGross - netDOP);
+      const exactNet = roundedGross / (1 + totalPct / 100);
+      const candidateNet = Math.round(exactNet);
+      const isExactPlusFees =
+        candidateNet > 0 &&
+        Math.abs(exactNet - candidateNet) < 1e-6 &&
+        candidateNet % 50 === 0;
 
-      if (feePct === 0) {
-        finalFeeDOP = 0;
-        finalCommDOP = totalDeducted;
-      } else if (commPct === 0) {
-        finalFeeDOP = totalDeducted;
-        finalCommDOP = 0;
+      if (isExactPlusFees) {
+        netDOP = candidateNet;
+        const totalDeducted = Math.max(0, roundedGross - netDOP);
+
+        if (feePct === 0) {
+          finalFeeDOP = 0;
+          finalCommDOP = totalDeducted;
+        } else if (commPct === 0) {
+          finalFeeDOP = totalDeducted;
+          finalCommDOP = 0;
+        } else {
+          finalFeeDOP = Math.round(totalDeducted * (feePct / totalPct));
+          finalCommDOP = Math.max(0, totalDeducted - finalFeeDOP);
+        }
       } else {
-        finalFeeDOP = Math.round(totalDeducted * (feePct / totalPct));
-        finalCommDOP = Math.max(0, totalDeducted - finalFeeDOP);
+        finalFeeDOP = feePct > 0 ? Math.round(roundedGross * (feePct / 100)) : 0;
+        finalCommDOP = commPct > 0 ? Math.round(roundedGross * (commPct / 100)) : 0;
+        netDOP = Math.max(0, roundedGross - finalFeeDOP - finalCommDOP);
       }
     }
 
