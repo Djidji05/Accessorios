@@ -1,13 +1,16 @@
 /**
- * Calculateur de commissions par barème uniforme de 500 DOP (avec demi-paliers à +25 DOP) :
- * Base 10% :
+ * Calculateur de commissions à 2 zones (base 10%, adapté proportionnellement × taux / 10) :
+ * Zone 1 (1 – 4 899 DOP) : tranches de 500 DOP (+25 sur .300/.800)
  * - 1 - 399 DOP     -> 25 DOP
  * - 400 - 799 DOP   -> 50 DOP  (ex: 550 -> 500 net)
  * - 800 - 899 DOP   -> 75 DOP
  * - 900 - 1 299 DOP -> 100 DOP (ex: 1000 -> 900 net, 1100 -> 1000 net)
- * - 1 300 - 1 399   -> 125 DOP
- * - 1 400 - 1 799   -> 150 DOP
- * - etc. à l'infini, adapté proportionnellement selon le taux configuré (× taux / 10).
+ * - 1 300 - 1 399   -> 125 DOP, etc. jusqu'à 4 800 - 4 899 -> 475 DOP
+ * Zone 2 (>= 4 900 DOP) : tranches élargies de 1 100 DOP (+100 DOP par tranche)
+ * - 4 900 - 5 599 DOP   -> 500 DOP (ex: 5000 -> 4500, 5400 -> 4900, 5500 -> 5000)
+ * - 5 600 - 6 699 DOP   -> 600 DOP (ex: 6600 -> 6000)
+ * - 10 000 - 11 099 DOP -> 1 000 DOP (ex: 10000 -> 9000, 11000 -> 10000)
+ * - 21 000 - 22 099 DOP -> 2 000 DOP (ex: 22000 -> 20000), etc. à l'infini.
  */
 
 // Date/heure de mise en service du nouveau barème.
@@ -26,10 +29,14 @@ export function getBaseTier10DOP(grossDOP: number): number {
   const g = Math.round(grossDOP);
   if (g <= 0) return 0;
   if (g < 400) return 25;
-  const shifted = g - 400;
-  const blockIndex = Math.floor(shifted / 500);
-  const rem = shifted % 500;
-  return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
+  if (g < 4900) {
+    const shifted = g - 400;
+    const blockIndex = Math.floor(shifted / 500);
+    const rem = shifted % 500;
+    return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
+  }
+  if (g < 5600) return 500;
+  return 600 + Math.floor((g - 5600) / 1100) * 100;
 }
 
 export function calculateInclusiveBreakdownDOP(

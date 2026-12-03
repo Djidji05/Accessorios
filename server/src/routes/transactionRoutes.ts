@@ -259,10 +259,14 @@ router.post('/', authMiddleware, async (req, res) => {
       const getBaseTier10DOP = (g: number) => {
         if (g <= 0) return 0;
         if (g < 400) return 25;
-        const shifted = g - 400;
-        const blockIndex = Math.floor(shifted / 500);
-        const rem = shifted % 500;
-        return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
+        if (g < 4900) {
+          const shifted = g - 400;
+          const blockIndex = Math.floor(shifted / 500);
+          const rem = shifted % 500;
+          return (blockIndex + 1) * 50 + (rem >= 400 ? 25 : 0);
+        }
+        if (g < 5600) return 500;
+        return 600 + Math.floor((g - 5600) / 1100) * 100;
       };
 
       const base10 = getBaseTier10DOP(roundedGross);
