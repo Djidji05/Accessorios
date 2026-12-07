@@ -281,10 +281,15 @@ router.post('/', authMiddleware, async (req, res) => {
           if (g >= 16600 && g <= 16699) return 1600;
           if (g >= 19900 && g <= 22099) return 2000;
           if (g >= 22100 && g <= 22199) return 2100;
-          if (g >= 29900 && g <= 33099) return 3000;
-          if (g >= 33100 && g <= 33199) return 3100;
-          if (g >= 33200 && g <= 33299) return 3200;
-          if (g >= 33300 && g <= 33399) return 3300;
+          for (let k = 3; k <= 10; k++) {
+            const flatStart = k === 10 ? 100000 : k * 10000 - 100;
+            const flatEnd = k * 11000 + 99;
+            const bridgeEnd = k * 11100 + 99;
+            if (g >= flatStart && g <= flatEnd) return k * 1000;
+            if (g > flatEnd && g <= bridgeEnd) {
+              return k * 1000 + (Math.floor((g - flatEnd - 1) / 100) + 1) * 100;
+            }
+          }
           const shifted = g - 400;
           const blockIndex = Math.floor(shifted / 500);
           const rem = shifted % 500;

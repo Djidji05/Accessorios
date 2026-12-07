@@ -6,7 +6,7 @@
  *   6 900–7 799 -> 700 | 7 800–7 899 -> 775 | 7 900–8 899 -> 800 | 8 900–9 999 -> 900
  *   10 000–11 099 -> 1 000 | 14 900–16 599 -> 1 500 (pont 16 600–16 699 -> 1 600)
  *   19 900–22 099 -> 2 000 (pont 22 100–22 199 -> 2 100)
- *   29 900–33 099 -> 3 000 (pont 33 100–33 299 -> 3 100)
+ *   29 900–33 099 -> 3 000 ... 89 900–99 099 -> 9 000, 100 000–110 099 -> 10 000 (ponts +100 DOP)
  * - Grille fine universelle (+25 / +50 / +75 / +100 DOP) partout ailleurs :
  *   < 400 -> 25 | 400–799 -> 50 | 800–899 -> 75 | 900–1 299 -> 100 | 1 300–1 399 -> 125
  */
@@ -44,10 +44,15 @@ export function getBaseTier10DOP(grossDOP: number): number {
   if (g >= 16600 && g <= 16699) return 1600;
   if (g >= 19900 && g <= 22099) return 2000;
   if (g >= 22100 && g <= 22199) return 2100;
-  if (g >= 29900 && g <= 33099) return 3000;
-  if (g >= 33100 && g <= 33199) return 3100;
-  if (g >= 33200 && g <= 33299) return 3200;
-  if (g >= 33300 && g <= 33399) return 3300;
+  for (let k = 3; k <= 10; k++) {
+    const flatStart = k === 10 ? 100000 : k * 10000 - 100;
+    const flatEnd = k * 11000 + 99;
+    const bridgeEnd = k * 11100 + 99;
+    if (g >= flatStart && g <= flatEnd) return k * 1000;
+    if (g > flatEnd && g <= bridgeEnd) {
+      return k * 1000 + (Math.floor((g - flatEnd - 1) / 100) + 1) * 100;
+    }
+  }
 
   // Grille fine universelle (+25 / +50 / +75 / +100 DOP)
   const shifted = g - 400;
