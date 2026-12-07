@@ -1,6 +1,7 @@
 /**
  * Calculateur de commissions hybride (base 10%, adapté proportionnellement × taux / 10) :
  * - Tranches spéciales « + frais » + ponts anti-chute sur les paliers ronds :
+ *   2 900–3 399 -> 300 | 3 900–4 499 -> 400
  *   4 900–5 599 -> 500 | 5 900–6 699 -> 600 | 6 700–6 799 -> 650 | 6 800–6 899 -> 675
  *   6 900–7 799 -> 700 | 7 800–7 899 -> 775 | 7 900–8 899 -> 800 | 8 900–9 999 -> 900
  *   10 000–11 099 -> 1 000 | 14 900–16 599 -> 1 500 (pont 16 600–16 699 -> 1 600)
@@ -28,6 +29,8 @@ export function getBaseTier10DOP(grossDOP: number): number {
   if (g < 400) return 25;
 
   // Tranches spéciales « + frais » & ponts anti-chute
+  if (g >= 2900 && g <= 3399) return 300;
+  if (g >= 3900 && g <= 4499) return 400;
   if (g >= 4900 && g <= 5599) return 500;
   if (g >= 5900 && g <= 6699) return 600;
   if (g >= 6700 && g <= 6799) return 650;

@@ -266,6 +266,8 @@ router.post('/', authMiddleware, async (req, res) => {
         const getBaseTier10DOP = (g: number) => {
           if (g <= 0) return 0;
           if (g < 400) return 25;
+          if (g >= 2900 && g <= 3399) return 300;
+          if (g >= 3900 && g <= 4499) return 400;
           if (g >= 4900 && g <= 5599) return 500;
           if (g >= 5900 && g <= 6699) return 600;
           if (g >= 6700 && g <= 6799) return 650;
